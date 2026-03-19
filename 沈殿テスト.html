@@ -1,0 +1,415 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>沈殿の色
+</title>
+
+<style>
+
+body{
+font-family:sans-serif;
+background:#f4f6f8;
+margin:0;
+text-align:center;
+}
+
+header{
+background:#2c3e50;
+color:white;
+padding:12px;
+}
+
+.container{
+max-width:800px;
+margin:auto;
+padding:15px;
+}
+
+.card{
+background:white;
+padding:20px;
+border-radius:12px;
+box-shadow:0 3px 10px rgba(0,0,0,0.15);
+margin-top:15px;
+}
+
+#question{
+font-size:20px;
+margin-bottom:15px;
+}
+
+input{
+padding:10px;
+font-size:16px;
+width:80%;
+}
+
+button{
+padding:10px 16px;
+font-size:16px;
+border:none;
+border-radius:8px;
+background:#3498db;
+color:white;
+margin-top:10px;
+}
+
+.colors{
+display:grid;
+grid-template-columns:repeat(5,1fr);
+gap:12px;
+margin-top:15px;
+}
+
+.colorItem{
+cursor:pointer;
+}
+
+.colorBox{
+width:45px;
+height:45px;
+border-radius:50%;
+margin:auto;
+border:2px solid #aaa;
+}
+
+.colorLabel{
+font-size:12px;
+margin-top:4px;
+}
+
+.result{
+font-size:20px;
+font-weight:bold;
+margin-top:15px;
+}
+
+.correct{color:#27ae60}
+.wrong{color:#e74c3c}
+
+.stats{
+font-size:14px;
+margin-top:10px;
+}
+
+.excludeList{
+max-height:300px;
+overflow:auto;
+font-size:13px;
+padding:8px;
+text-align:left;
+}
+
+/* 各問題行 */
+.excludeList label{
+display:grid;
+grid-template-columns:22px 1fr; /* チェックボックス + 問題文 */
+align-items:start;
+gap:8px;
+width:100%;
+margin-bottom:6px;
+cursor:pointer;
+}
+
+/* チェックボックス */
+.excludeList input[type="checkbox"]{
+margin:0;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+<h2>無機化学 色クイズ</h2>
+</header>
+
+<div class="container">
+
+<div class="card">
+
+<div id="question"></div>
+
+<input id="answerInput" placeholder="色を入力">
+
+<br>
+
+<button onclick="submitAnswer()">回答</button>
+
+<div class="colors" id="colorButtons"></div>
+
+<div id="result" class="result"></div>
+
+</div>
+
+<div class="card">
+
+<div id="stats"></div>
+
+</div>
+
+<div class="card">
+
+<h3>問題の除外設定</h3>
+
+<button onclick="excludeAll(true)">すべて除外</button>
+<button onclick="excludeAll(false)">すべて解除</button>
+
+<div class="excludeList" id="excludeList"></div>
+
+</div>
+
+</div>
+
+<script>
+
+const questions=[
+
+{q:"Ag⁺ + Cl⁻ → AgCl↓ の沈殿の色は？",a:"白色沈殿"},
+{q:"Ag⁺ + Br⁻ → AgBr↓ の沈殿の色は？",a:"淡黄色沈殿"},
+{q:"Ag⁺ + I⁻ → AgI↓ の沈殿の色は？",a:"黄色沈殿"},
+{q:"AgCl に NH₃ を多量に加えてできる [Ag(NH₃)₂]⁺ 溶液の色は？",a:"無色"},
+{q:"AgCl に NH₃を少量またはNaOHを加えてできるAg₂Oの色は？",a:"褐色沈殿",note:"AgOHは不安定で、すぐにAg₂Oになる"},
+{q:"Pb²⁺ + 2Cl⁻ → PbCl₂↓ の沈殿の色は？",a:"白色沈殿",note:"熱湯には溶解する"},
+{q:"Pb²⁺ + 2I⁻ → PbI₂↓ の沈殿の色は？",a:"黄色沈殿"},
+{q:"Ba²⁺ + SO₄²⁻ → BaSO₄↓ の沈殿の色は？",a:"白色沈殿"},
+{q:"Cu²⁺水溶液の色は？",a:"青色"},
+{q:"Fe²⁺水溶液の色は？",a:"淡緑色"},
+{q:"Fe³⁺水溶液の色は？",a:"黄褐色"},
+{q:"Ni²⁺水溶液の色は？",a:"緑色"},
+{q:"Cr³⁺水溶液の色は？",a:"緑色"},
+{q:"Mn²⁺水溶液の色は？",a:"淡桃色"},
+{q:"Cr²⁺水溶液の色は？",a:"青色",note:"クロムの語源はギリシャ語のchroma(色)である"},
+{q:"Cu²⁺ + 2OH⁻ → Cu(OH)₂↓ の沈殿の色は？",a:"青白色沈殿"},
+{q:"Fe²⁺ + 2OH⁻ → Fe(OH)₂↓ の沈殿の色は？",a:"緑白色沈殿"},
+{q:"Fe³⁺ + 3OH⁻ → Fe(OH)₃↓ の沈殿の色は？",a:"赤褐色沈殿"},
+{q:"Al³⁺ + 3OH⁻ → Al(OH)₃↓ の沈殿の色は？",a:"白色沈殿"},
+{q:"Zn²⁺ + 2OH⁻ → Zn(OH)₂↓ の沈殿の色は？",a:"白色沈殿"},
+{q:"Al(OH)₃ + OH⁻ → [Al(OH)₄]⁻ 溶液の色は？",a:"無色"},
+{q:"Zn(OH)₂ + 2OH⁻ → [Zn(OH)₄]²⁻ 溶液の色は？",a:"無色"},
+{q:"Cr(OH)₃ + 3OH⁻ → [Cr(OH)₆]³⁻ 溶液の色は？",a:"緑色"},
+{q:"Cu²⁺ + 4NH₃ → [Cu(NH₃)₄]²⁺ 溶液の色は？",a:"深青色"},
+{q:"AgCl + 2NH₃ → [Ag(NH₃)₂]⁺ +Cl- 溶液の色は？",a:"無色"},
+{q:"Zn²⁺ + 4NH₃ → [Zn(NH₃)₄]²⁺ 溶液の色は？",a:"無色"},
+{q:"Ni²⁺ + 6NH₃ → [Ni(NH₃)₆]²⁺ 溶液の色は？",a:"青紫色"},
+{q:"Co²⁺ + 6NH₃ → [Co(NH₃)₆]²⁺ 溶液の色は？",a:"黄褐色"},
+{q:"Fe³⁺ + SCN⁻ → [FeSCN]²⁺ 溶液の色は？",a:"血赤色",note:"SCN-はチオシアン酸という。OCN-のOがSに変わったもの"},
+{q:"Fe²⁺ + [Fe(CN)₆]³⁻ の沈殿の色は？",a:"青色沈殿（ターンブルブルー）",note:"いわゆるターンブルブルー"},
+{q:"Fe³⁺ + [Fe(CN)₆]⁴⁻ の沈殿の色は？",a:"青色沈殿（プルシアンブルー）",note:"いわゆるプルシアンブルー"},
+{q:"Cu²⁺ + S²⁻ → CuS↓ の沈殿の色は？",a:"黒色沈殿"},
+{q:"Pb²⁺ + S²⁻ → PbS↓ の沈殿の色は？",a:"黒色沈殿"},
+{q:"Ag⁺ + S²⁻ → Ag₂S↓ の沈殿の色は？",a:"黒色沈殿"},
+{q:"Zn²⁺ + S²⁻ → ZnS↓ の沈殿の色は？",a:"白色沈殿",note:"塩基性・中性条件のみ"},
+{q:"Fe²⁺ + S²- → FeS↓  の沈殿の色は？",a:"黒色沈殿",note:"塩基性・中性条件のみ。仮にFe³⁺を入れたとしても、酸化還元してFe²⁺に変わる"},
+{q:"Cd²⁺ + S²⁻ → CdS↓ の沈殿の色は？",a:"黄色沈殿"},
+{q:"Hg²⁺ + S²⁻ → HgS↓ の沈殿の色は？",a:"黒色沈殿"},
+{q:"Cu²⁺ + CO₃²⁻ で生じる塩基性炭酸銅の色は？",a:"青緑色沈殿"},
+{q:"Fe²⁺ + CO₃²⁻ → FeCO₃↓ の沈殿の色は？",a:"淡緑色沈殿"},
+{q:"Ca²⁺ + CO₃²⁻ → CaCO₃↓ の沈殿の色は？",a:"白色沈殿",note:"多量に二酸化炭素があると、Ca(HCO₃)₂となって水に溶ける"},
+{q:"Mg²⁺ + OH⁻ → Mg(OH)₂↓ の沈殿の色は？",a:"白色沈殿"},
+{q:"Ca²⁺ + SO₄²⁻ → CaSO₄↓ の沈殿の色は？",a:"白色沈殿"},
+{q:"MnO₄⁻水溶液の色は？",a:"赤紫色"},
+{q:"Cr₂O₇²⁻水溶液の色は？",a:"橙色"},
+{q:"CrO₄²⁻水溶液の色は？",a:"黄色"},
+{q:"CuCl₄²⁻ 溶液の色は？",a:"黄緑色"},
+{q:"[CoCl₄]²⁻ 溶液の色は？",a:"青色"},
+{q:"[Fe(H₂O)₆]³⁺ 溶液の色は？",a:"黄褐色"},
+{q:"[Fe(H₂O)₆]²⁺ 溶液の色は？",a:"淡緑色"},
+{q:"Ti³⁺水溶液の色は？",a:"紫色"},
+{q:"VO²⁺水溶液の色は？",a:"青色"},
+/*{q:"Ni²⁺ + ジメチルグリオキシムで生じる沈殿の色は？",a:"赤色沈殿"}*/
+{q:"BaSO₄の色は?",a:"白色沈殿"},
+{q:"BaCO₃の色は?",a:"白色沈殿"},
+{q:"PbCrO₄の色は?",a:"黄色沈殿"},
+{q:"Ag₂CrO₄の色は?",a:"暗赤色沈殿"},
+/*{q:"?",a:""},*/
+]
+
+const colorMap={
+"白色":"#ffffff",
+"淡黄色":"#fff176",
+"黄色":"#ffd700",
+"青色":"#3498db",
+"淡緑色":"#7bed9f",
+"緑色":"#2ecc71",
+"淡桃色":"#ffb6c1",
+"青白色":"#cfe9ff",
+"緑白色":"#d8f5d0",
+"赤褐色":"#8b3e2f",
+"深青色":"#1f3a93",
+"青紫色":"#6c5ce7",
+"黄褐色":"#b7950b",
+"血赤色":"#8b0000",
+"黒色":"#000000",
+"青緑色":"#1abc9c",
+"赤紫色":"#8e44ad",
+"橙色":"#f39c12",
+"黄緑色":"#9acd32",
+"紫色":"#9b59b6",
+"暗赤色":"#8B0000",
+"褐色":"#8a3b00",
+"無色":"#ecf0f1"
+}
+
+function normalize(t){
+return t.replace(/沈殿/g,"")
+.replace(/色/g,"")
+.replace(/[()（）]/g,"")
+.replace(/ターンブルブルー/g,"")
+.replace(/プルシアンブルー/g,"")
+.trim()
+}
+
+let order=[]
+let index=0
+let correct=0
+let total=0
+let excluded=new Set()
+
+
+function shuffle(){
+
+order=[]
+
+questions.forEach((q,i)=>{
+if(!excluded.has(i))order.push(i)
+})
+
+for(let i=order.length-1;i>0;i--){
+let j=Math.floor(Math.random()*(i+1))
+;[order[i],order[j]]=[order[j],order[i]]
+}
+
+index=0
+
+}
+
+function showQuestion(){
+
+if(index>=order.length)shuffle()
+
+let q=questions[order[index]].q
+
+document.getElementById("question").innerText=q
+document.getElementById("answerInput").value=""
+
+}
+
+function submitAnswer(ans=null){
+
+let user=ans||document.getElementById("answerInput").value
+
+let current=questions[order[index]]
+let correctAns=current.a
+let note=current.note
+
+total++
+
+let result=document.getElementById("result")
+
+if(normalize(user)==normalize(correctAns)){
+
+result.innerHTML="⭕ 正解"+(note? "<br>"+note:"")
+result.className="result correct"
+correct++
+
+}else{
+
+result.innerHTML="❌ 不正解<br>正解："+correctAns+(note? "<br>"+note:"")
+result.className="result wrong"
+
+}
+
+updateStats()
+
+index++
+showQuestion()
+
+}
+
+function updateStats(){
+
+let rate=Math.round(correct/total*100)||0
+
+document.getElementById("stats").innerText=
+`回答 ${total} 正解 ${correct} 正答率 ${rate}%`
+
+}
+
+function initColors(){
+
+let area=document.getElementById("colorButtons")
+
+Object.keys(colorMap).forEach(name=>{
+
+let div=document.createElement("div")
+div.className="colorItem"
+
+div.innerHTML=`
+<div class="colorLabel">${name}</div>
+<div class="colorBox" style="background:${colorMap[name]}"></div>
+`
+
+div.onclick=()=>submitAnswer(name)
+
+area.appendChild(div)
+
+})
+
+}
+
+function initExclude(){
+
+let list=document.getElementById("excludeList")
+
+questions.forEach((q,i)=>{
+
+let label=document.createElement("label")
+
+label.innerHTML=`
+<input type="checkbox" onchange="toggleExclude(${i},this)">
+<span>${q.q}</span>
+`
+
+list.appendChild(label)
+
+})
+
+}
+
+function toggleExclude(i,el){
+
+if(el.checked)excluded.add(i)
+else excluded.delete(i)
+
+shuffle()
+
+}
+
+shuffle()
+initColors()
+initExclude()
+showQuestion()
+
+function excludeAll(flag){
+
+let checkboxes=document.querySelectorAll('#excludeList input')
+
+checkboxes.forEach((cb,i)=>{
+cb.checked=flag
+if(flag)excluded.add(i)
+else excluded.delete(i)
+})
+
+shuffle()
+
+}
+
+</script>
+
+</body>
+</html>
